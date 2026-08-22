@@ -1,0 +1,214 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>MDVRP — Multi-Depot Vehicle Routing System</title>
+  <link rel="stylesheet" href="style.css"/>
+  <link rel="preconnect" href="https://fonts.googleapis.com"/>
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@300;400;500;600&family=DM+Mono:wght@400;500&display=swap" rel="stylesheet"/>
+</head>
+<body>
+
+<header class="topbar">
+  <div class="topbar-brand">
+    <svg width="28" height="28" viewBox="0 0 28 28" fill="none">
+      <circle cx="14" cy="14" r="13" stroke="#2563eb" stroke-width="2"/>
+      <path d="M7 14 L14 7 L21 14 L14 21 Z" fill="#2563eb" opacity="0.15"/>
+      <circle cx="7"  cy="14" r="3" fill="#2563eb"/>
+      <circle cx="21" cy="14" r="3" fill="#2563eb"/>
+      <circle cx="14" cy="7"  r="3" fill="#f59e0b"/>
+      <circle cx="14" cy="21" r="3" fill="#10b981"/>
+      <line x1="7" y1="14" x2="14" y2="7"  stroke="#2563eb" stroke-width="1.5"/>
+      <line x1="14" y1="7" x2="21" y2="14" stroke="#2563eb" stroke-width="1.5"/>
+      <line x1="21" y1="14" x2="14" y2="21" stroke="#2563eb" stroke-width="1.5"/>
+      <line x1="14" y1="21" x2="7" y2="14"  stroke="#2563eb" stroke-width="1.5"/>
+    </svg>
+    <span class="brand-name">MDVRP <span class="brand-sub">Routing System</span></span>
+  </div>
+  <nav class="mode-tabs">
+    <button class="tab-btn active" id="tab-delivery" onclick="switchMode('delivery')">
+      <span class="tab-icon">🚴</span> Delivery Boy Mode
+    </button>
+    <button class="tab-btn" id="tab-transport" onclick="switchMode('transport')">
+      <span class="tab-icon">🚛</span> Transport Mode
+    </button>
+  </nav>
+  <div class="topbar-status">
+    <span class="status-dot" id="status-dot"></span>
+    <span id="status-text">Connecting…</span>
+  </div>
+</header>
+
+<div class="section-wrap" id="section-delivery">
+
+  <!-- Side Panel -->
+  <aside class="side-panel">
+    <div class="panel-header">
+      <h2>🚴 Delivery Route Planner</h2>
+      <p class="panel-desc">Subhas Nagar local delivery planner. Select a start point and stops — optimal route via Dijkstra + Greedy.</p>
+    </div>
+
+    <div class="input-group">
+      <label>Start Node <span class="badge badge-start">SOURCE</span></label>
+      <input type="number" id="d-start" placeholder="e.g. 1" min="1" max="100"/>
+      <div class="hint">Enter a node ID (1–100)</div>
+    </div>
+
+    <div class="input-group">
+      <label>Delivery Stops <span class="badge badge-stop">STOPS</span></label>
+      <input type="text" id="d-stops" placeholder="e.g. 5, 12, 30, 45"/>
+      <div class="hint">Comma-separated node IDs</div>
+    </div>
+
+    <button class="btn-primary" id="d-compute-btn" onclick="computeDelivery()">
+      <span>⚡ Compute Route</span>
+    </button>
+    <button class="btn-secondary" onclick="clearDelivery()">✕ Clear</button>
+
+    <!-- Result Box -->
+    <div class="result-box" id="d-result" style="display:none">
+      <div class="result-title">📍 Route Result</div>
+      <div class="result-row"><span>Start</span><strong id="d-res-start">—</strong></div>
+      <div class="result-row"><span>Visit Order</span><strong id="d-res-order">—</strong></div>
+      <div class="result-row highlight"><span>Total Distance</span><strong id="d-res-dist">—</strong></div>
+      <div class="result-path-label">Full Path</div>
+      <div class="result-path" id="d-res-path">—</div>
+    </div>
+
+    <!-- Step-by-step -->
+    <div class="steps-box" id="d-steps" style="display:none">
+      <div class="result-title">🔢 Step-by-Step</div>
+      <div id="d-steps-list"></div>
+    </div>
+
+    <!-- Node Legend -->
+    <div class="legend">
+      <div class="legend-title">Map Legend</div>
+      <div class="legend-item"><span class="legend-dot house"></span>House (1–60)</div>
+      <div class="legend-item"><span class="legend-dot shop"></span>Shop (61–75)</div>
+      <div class="legend-item"><span class="legend-dot school"></span>School (76–82)</div>
+      <div class="legend-item"><span class="legend-dot hospital"></span>Hospital (83–87)</div>
+      <div class="legend-item"><span class="legend-dot gym"></span>Gym (88–100)</div>
+      <div class="legend-item"><span class="legend-dot route"></span>Shortest Route</div>
+    </div>
+
+    <!-- Node List -->
+    <div class="node-list-wrap">
+      <div class="node-list-title">All Nodes</div>
+      <div class="node-search-wrap">
+        <input type="text" id="d-search" placeholder="Search node…" oninput="filterNodes('d')"/>
+      </div>
+      <div class="node-list" id="d-node-list"></div>
+    </div>
+  </aside>
+
+  <!-- Map Canvas -->
+  <main class="map-area">
+    <div class="map-toolbar">
+      <span class="map-title">Subhas Nagar — Delivery Map</span>
+      <div class="map-controls">
+        <button class="ctrl-btn" onclick="zoomIn('delivery')" title="Zoom In">＋</button>
+        <button class="ctrl-btn" onclick="zoomOut('delivery')" title="Zoom Out">－</button>
+        <button class="ctrl-btn" onclick="resetZoom('delivery')" title="Reset">⤢</button>
+      </div>
+    </div>
+    <div class="canvas-wrap" id="d-canvas-wrap">
+      <canvas id="canvas-delivery" width="870" height="580"></canvas>
+    </div>
+    <div class="map-hint">💡 Click any node on the map to select it as start or stop</div>
+  </main>
+
+</div>
+
+
+<div class="section-wrap" id="section-transport" style="display:none">
+
+  <!-- Side Panel -->
+  <aside class="side-panel">
+    <div class="panel-header">
+      <h2>🚛 Transport Route Planner</h2>
+      <p class="panel-desc">Select a depot and destination cities. Optimal multi-city delivery route computed via Dijkstra.</p>
+    </div>
+
+    <div class="input-group">
+      <label>Source Depot <span class="badge badge-depot">DEPOT</span></label>
+      <input type="number" id="t-start" placeholder="e.g. 1" min="1" max="20"/>
+      <div class="hint">Depot IDs: 1–5</div>
+    </div>
+
+    <div class="input-group">
+      <label>Destination Cities <span class="badge badge-city">CITIES</span></label>
+      <input type="text" id="t-stops" placeholder="e.g. 6, 9, 12, 15, 18"/>
+      <div class="hint">5–7 city node IDs (6–20)</div>
+    </div>
+
+    <button class="btn-primary" id="t-compute-btn" onclick="computeTransport()">
+      <span>⚡ Compute Route</span>
+    </button>
+    <button class="btn-secondary" onclick="clearTransport()">✕ Clear</button>
+
+    <!-- Result Box -->
+    <div class="result-box" id="t-result" style="display:none">
+      <div class="result-title">📍 Route Result</div>
+      <div class="result-row"><span>Depot</span><strong id="t-res-start">—</strong></div>
+      <div class="result-row"><span>Visit Order</span><strong id="t-res-order">—</strong></div>
+      <div class="result-row highlight"><span>Total Distance</span><strong id="t-res-dist">—</strong></div>
+      <div class="result-path-label">Full Path</div>
+      <div class="result-path" id="t-res-path">—</div>
+    </div>
+
+    <!-- Step-by-step -->
+    <div class="steps-box" id="t-steps" style="display:none">
+      <div class="result-title">🔢 Step-by-Step</div>
+      <div id="t-steps-list"></div>
+    </div>
+
+    <!-- Legend -->
+    <div class="legend">
+      <div class="legend-title">Map Legend</div>
+      <div class="legend-item"><span class="legend-dot depot"></span>Depot (1–5)</div>
+      <div class="legend-item"><span class="legend-dot city"></span>City (6–20)</div>
+      <div class="legend-item"><span class="legend-dot route"></span>Shortest Route</div>
+    </div>
+
+    <!-- Node List -->
+    <div class="node-list-wrap">
+      <div class="node-list-title">All Nodes</div>
+      <div class="node-search-wrap">
+        <input type="text" id="t-search" placeholder="Search node…" oninput="filterNodes('t')"/>
+      </div>
+      <div class="node-list" id="t-node-list"></div>
+    </div>
+  </aside>
+
+  <!-- Map Canvas -->
+  <main class="map-area">
+    <div class="map-toolbar">
+      <span class="map-title">City-Level Transport Map</span>
+      <div class="map-controls">
+        <button class="ctrl-btn" onclick="zoomIn('transport')" title="Zoom In">＋</button>
+        <button class="ctrl-btn" onclick="zoomOut('transport')" title="Zoom Out">－</button>
+        <button class="ctrl-btn" onclick="resetZoom('transport')" title="Reset">⤢</button>
+      </div>
+    </div>
+    <div class="canvas-wrap" id="t-canvas-wrap">
+      <canvas id="canvas-transport" width="870" height="580"></canvas>
+    </div>
+    <div class="map-hint">💡 Click any node on the map to select it as depot or destination</div>
+  </main>
+
+</div>
+
+<!-- ── Toast notification ─────────────────────────────────────────────────── -->
+<div class="toast" id="toast"></div>
+
+<!-- ── Loading overlay ───────────────────────────────────────────────────── -->
+<div class="loading-overlay" id="loading" style="display:none">
+  <div class="spinner"></div>
+  <div class="loading-text">Computing shortest path…</div>
+</div>
+
+<script src="script.js"></script>
+</body>
+</html>
